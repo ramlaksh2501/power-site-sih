@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>PowerDash - Data</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    /* ==== White Background Theme ==== */
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #fff;
+      color: #333;
+      margin: 0;
+      padding: 0;
+    }
+    .top-nav {
+      position: sticky;
+      top: 0;
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      backdrop-filter: blur(12px);
+      background: rgba(255,255,255,0.9);
+      border-bottom: 1px solid #eee;
+    }
+    .btn {
+      background: linear-gradient(135deg, #66bb6a, #43a047);
+      border: none;
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      color: #fff;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.3s ease;
+      font-weight: bold;
+    }
+    .btn:hover {
+      opacity: 0.9;
+      transform: scale(1.05);
+    }
+    h1 {
+      text-align: center;
+      font-size: 2.5rem;
+      margin-top: 1rem;
+      animation: fadeDown 1s ease;
+    }
+    .subtitle {
+      text-align: center;
+      opacity: 0.7;
+      animation: fadeDown 1.4s ease;
+    }
+
+    /* ==== Table ==== */
+    table {
+      width: 90%;
+      margin: 2rem auto;
+      border-collapse: collapse;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+    }
+    th, td {
+      padding: 1rem;
+      text-align: center;
+    }
+    th {
+      background: #f4f4f4;
+      cursor: pointer;
+    }
+    tr {
+      transition: all 0.3s ease;
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    tr.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    tr:hover {
+      background: #f9f9f9;
+      transform: scale(1.01);
+    }
+
+    /* ==== Consumption bar ==== */
+    .consumption-bar {
+      position: relative;
+      height: 12px;
+      border-radius: 8px;
+      background: #eaeaea;
+      overflow: hidden;
+    }
+    .consumption-bar .bar {
+      height: 100%;
+      border-radius: 8px;
+      background: linear-gradient(90deg, #66bb6a, #43a047);
+      transition: width 1.2s ease;
+    }
+    .consumption-bar span {
+      position: absolute;
+      top: -22px;
+      right: 0;
+      font-size: 0.8rem;
+      opacity: 0.7;
+    }
+
+    /* ==== Status ==== */
+    .status.active { color: #43a047; font-weight: bold; }
+    .status.inactive { color: #e53935; font-weight: bold; }
+
+    /* ==== Chart Section ==== */
+    .chart-container {
+      width: 80%;
+      margin: 3rem auto;
+      padding: 2rem;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+      animation: fadeUp 1s ease;
+    }
+
+    /* ==== Footer ==== */
+    footer {
+      text-align: center;
+      padding: 2rem;
+      margin-top: 4rem;
+      background: #f9f9f9;
+      font-size: 0.9rem;
+      color: #555;
+    }
+
+    /* ==== Animations ==== */
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Navigation -->
+  <div class="top-nav">
+    <a href="/" class="btn">🏠 Back to Home</a>
+    <h2>Power Data Dashboard</h2>
+  </div>
+
+  <!-- Page Content -->
+  <section class="content">
+    <h1>📊 Power Station Data</h1>
+    <p class="subtitle">Live monitoring of carriers and consumption with animated visuals.</p>
+
+    <table id="dataTable">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Location</th>
+          <th>No. of Carriers</th>
+          <th>Power Consumption</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in power_data %}
+        <tr>
+          <td>{{ row.id }}</td>
+          <td>{{ row.location }}</td>
+          <td>{{ row.carriers }}</td>
+          <td>
+            <div class="consumption-bar">
+              <div class="bar" style="width: {{ row.consumption.split()[0]|int / 20 }}%;"></div>
+              <span>{{ row.consumption }}</span>
+            </div>
+          </td>
+          <td class="status {{ row.status|lower }}">{{ row.status }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Chart -->
+  <div class="chart-container">
+    <h3 style="text-align:center;">⚡ Consumption Overview</h3>
+    <canvas id="powerChart"></canvas>
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <p>⚡ Site created by <strong>Example Team</strong></p>
+  </footer>
+
+  <!-- JavaScript -->
+  <script>
+    // Animate rows on scroll
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) entry.target.classList.add("visible");
+      });
+    }, { threshold: 0.1 });
+    document.querySelectorAll("tbody tr").forEach(row => observer.observe(row));
+
+    // Chart.js
+const ctx = document.getElementById('powerChart').getContext('2d');
+const chartData = {
+  labels: [{% for row in power_data %}"{{ row.location }}",{% endfor %}],
+  datasets: [{
+    label: 'Consumption (kWh)',
+    data: [{% for row in power_data %}{{ row.consumption.split()[0]|int }},{% endfor %}],
+    backgroundColor: function(context) {
+      const gradient = context.chart.ctx.createLinearGradient(0, 0, 0, 400);
+      gradient.addColorStop(0, "#66bb6a");  // Light Green (top)
+      gradient.addColorStop(1, "#43a047");  // Darker Green (bottom)
+      return gradient;
+    },
+    borderRadius: 6
+  }]
+};
+
+new Chart(ctx, {
+  type: 'bar',
+  data: chartData,
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: { 
+      y: { beginAtZero: true, ticks: { color: "#333" } },
+      x: { ticks: { color: "#333" } }
+    }
+  }
+});
+</script>
+</body>
+</html>
